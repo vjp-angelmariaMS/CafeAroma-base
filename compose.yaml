@@ -1,6 +1,15 @@
 # CaféAroma: estado final de la UT1 (punto de partida de la UT2)
 name: cafearoma
 
+x-wordpress-env: &wordpress-env
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_NAME: ${WP_DB_NAME}
+  WORDPRESS_DB_USER: ${WP_DB_USER}
+  WORDPRESS_DB_PASSWORD: ${WP_DB_PASS}
+  WORDPRESS_TABLE_PREFIX: ca_
+  WORDPRESS_CONFIG_EXTRA: |
+    define('WP_POST_REVISIONS', 10);
+
 services:
   web:
     image: nginx:alpine
@@ -31,13 +40,16 @@ services:
   db:
     image: mariadb:11
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Falta el fichero .env. Ejecuta cp .env.example .env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MARIADB_DATABASE: ${DB_NAME}
       MARIADB_USER: ${DB_USER}
       MARIADB_PASSWORD: ${DB_PASS}
       WP_DB_NAME: ${WP_DB_NAME}
       WP_DB_USER: ${WP_DB_USER}
       WP_DB_PASS: ${WP_DB_PASS}
+      WIKI_DB_NAME: ${WIKI_DB_NAME}
+      WIKI_DB_USER: ${WIKI_DB_USER}
+      WIKI_DB_PASS: ${WIKI_DB_PASS}
     volumes:
       - dbdata:/var/lib/mysql
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -49,19 +61,36 @@ services:
 
   wordpress:
     image: wordpress:6-php8.3-fpm-alpine
-    environment:
-      WORDPRESS_DB_HOST: db
-      WORDPRESS_DB_NAME: ${WP_DB_NAME}
-      WORDPRESS_DB_USER: ${WP_DB_USER}
-      WORDPRESS_DB_PASSWORD: ${WP_DB_PASS}
-      WORDPRESS_TABLE_PREFIX: ca_
+    environment: *wordpress-env
     volumes:
       - wp_html:/var/www/html
-      - ./wordpress/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
     depends_on:
       db:
         condition: service_healthy
 
+  wpcli:
+    image: wordpress:cli-php8.3
+    profiles: ["tools"]
+    environment: *wordpress-env
+    volumes:
+      - wp_html:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  wiki:
+    image: mediawiki:1.43
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      WIKI_DB_NAME: ${WIKI_DB_NAME}
+      WIKI_DB_USER: ${WIKI_DB_USER}
+      WIKI_DB_PASS: ${WIKI_DB_PASS}
+      WIKI_URL: ${WIKI_URL}
+      WIKI_SECRET_KEY: ${WIKI_SECRET_KEY}
+    volumes:
+      - ./wiki/LocalSettings.php:/var/www/html/LocalSettings.php:ro
   adminer:
     image: adminer
     ports:
@@ -72,3 +101,5 @@ services:
 volumes:
   dbdata:
   wp_html:
+
+
