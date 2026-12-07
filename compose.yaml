@@ -9,22 +9,31 @@ x-wordpress-env: &wordpress-env
   WORDPRESS_TABLE_PREFIX: ca_
   WORDPRESS_CONFIG_EXTRA: |
     define('WP_POST_REVISIONS', 10);
-    define('DISALLOW_FILE_EDIT', true);
-    define('WP_AUTO_UPDATE_CORE', 'minor');
 
 services:
   web:
     image: nginx:alpine
     ports:
       - "80:80"
+      - "443:443"
     volumes:
       - ./web:/usr/share/nginx/html:ro
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
-      - wp_html:/var/www/html:ro
       - ./nginx/snippets:/etc/nginx/snippets:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - wp_html:/var/www/html:ro
     depends_on:
       - php
       - wordpress
+    networks:
+      default:
+        aliases:
+          - blog.cafearoma.test
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   php:
     build: ./php
@@ -93,7 +102,8 @@ services:
       WIKI_URL: ${WIKI_URL}
       WIKI_SECRET_KEY: ${WIKI_SECRET_KEY}
     volumes:
-      - ./wiki/LocalSettings.php:/var/www/html/LocalSettings.php:ro
+        - ./wiki/LocalSettings.php:/var/www/html/LocalSettings.php:ro
+    
   adminer:
     image: adminer
     profiles: ["tools"]
